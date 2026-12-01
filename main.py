@@ -6,13 +6,15 @@ This bot answers every batch with one reply holding at most one order.
 
 Strategy: a slow breakout trend follower for a single long-only asset.
 It buys only after the close breaks above the highest close of the
-previous 180 bars while price is also above its 240-bar exponential
-average. It sells when the close breaks the lowest close of the
-previous 60 bars, falls 120 bps from the best close since entry,
-drops back under the long average, or loses 180 bps from entry cost.
-Position size is capped by cash, by 90% of equity, and by an impact
-budget of about 10 bps against the latest close depth. A small late
-buy is kept as a fallback so a quiet window still records one trade.
+previous 180 bars by a small pad while price is also above its 240-bar
+exponential average. It sells when the close breaks the lowest close
+of the previous 60 bars, falls from the best close since entry by a
+trailing band that tightens once the trade is in profit, drops back
+under the long average, or loses 180 bps from entry cost. After an
+exit it waits 45 bars before buying again. Position size is capped by
+cash, by 95% of equity, and by an impact budget of about 12 bps
+against the latest close depth. A small late buy is kept as a fallback
+so a quiet window still records one trade.
 """
 
 import json
@@ -23,11 +25,16 @@ ENTRY_LOOKBACK = 180
 EXIT_LOOKBACK = 60
 LONG_SPAN = 240
 TRAIL_BPS = 120
+PROFIT_TRAIL_BPS = 75
+STRONG_PROFIT_TRAIL_BPS = 55
+PROFIT_LOCK_BPS = 150
+STRONG_PROFIT_BPS = 300
 STOP_BPS = 180
-COOLDOWN_BARS = 30
+ENTRY_PAD_BPS = 8
+COOLDOWN_BARS = 45
 MAX_SLIPPAGE_BPS = 220
-IMPACT_CAP_BPS = 10
-EQUITY_CAP_BPS = 9000
+IMPACT_CAP_BPS = 12
+EQUITY_CAP_BPS = 9500
 MIN_SPEND_UNITS = 5_000_000
 FALLBACK_SPEND_UNITS = 10_000_000
 FALLBACK_SEQ = 1250
@@ -176,14 +183,20 @@ class Bot:
         if self.long_ema is None or close <= self.long_ema:
             return False
         prior = self.closes[-ENTRY_LOOKBACK - 1:-1]
-        return close > max(prior)
+        return close * 10000 > max(prior) * (10000 + ENTRY_PAD_BPS)
 
     def should_sell(self, close, cost, qty):
+        trail_bps = TRAIL_BPS
         if cost > 0 and qty > 0:
             entry_price = cost * 10_000_000 / qty
             if close < entry_price * (10000 - STOP_BPS) / 10000.0:
                 return True
-        if self.peak_close > 0 and close < self.peak_close * (10000 - TRAIL_BPS) / 10000.0:
+            profit_bps = (close / entry_price - 1.0) * 10000.0
+            if profit_bps >= STRONG_PROFIT_BPS:
+                trail_bps = STRONG_PROFIT_TRAIL_BPS
+            elif profit_bps >= PROFIT_LOCK_BPS:
+                trail_bps = PROFIT_TRAIL_BPS
+        if self.peak_close > 0 and close < self.peak_close * (10000 - trail_bps) / 10000.0:
             return True
         if self.long_ema is not None and close < self.long_ema:
             return True
