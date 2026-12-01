@@ -6,15 +6,15 @@ This bot answers every batch with one reply holding at most one order.
 
 Strategy: a slow breakout trend follower for a single long-only asset.
 It buys only after the close breaks above the highest close of the
-previous 180 bars by a small pad while price is also above its 240-bar
-exponential average. It sells when the close breaks the lowest close
-of the previous 60 bars, falls from the best close since entry by a
-trailing band that tightens once the trade is in profit, drops back
-under the long average, or loses 180 bps from entry cost. After an
-exit it waits 45 bars before buying again. Position size is capped by
-cash, by 95% of equity, and by an impact budget of about 12 bps
-against the latest close depth. A small late buy is kept as a fallback
-so a quiet window still records one trade.
+previous 180 bars while price is also above its 240-bar exponential
+average. It sells when the close breaks the lowest close of the
+previous 90 bars, falls from the best close since entry by a trailing
+band that tightens once the trade is in profit, drops back under the
+long average, or loses 180 bps from entry cost. After an exit it
+waits 20 bars before buying again. Position size is capped by cash,
+by 97% of equity, and by an impact budget of about 16 bps against
+the latest close depth. A small late buy is kept as a fallback so a
+quiet window still records one trade.
 """
 
 import json
@@ -22,7 +22,7 @@ import sys
 
 SYMBOL = "CBBTC"
 ENTRY_LOOKBACK = 180
-EXIT_LOOKBACK = 60
+EXIT_LOOKBACK = 90
 LONG_SPAN = 240
 TRAIL_BPS = 120
 PROFIT_TRAIL_BPS = 75
@@ -30,11 +30,11 @@ STRONG_PROFIT_TRAIL_BPS = 55
 PROFIT_LOCK_BPS = 150
 STRONG_PROFIT_BPS = 300
 STOP_BPS = 180
-ENTRY_PAD_BPS = 8
-COOLDOWN_BARS = 45
+ENTRY_PAD_BPS = 0
+COOLDOWN_BARS = 20
 MAX_SLIPPAGE_BPS = 220
-IMPACT_CAP_BPS = 12
-EQUITY_CAP_BPS = 9500
+IMPACT_CAP_BPS = 16
+EQUITY_CAP_BPS = 9700
 MIN_SPEND_UNITS = 5_000_000
 FALLBACK_SPEND_UNITS = 10_000_000
 FALLBACK_SEQ = 1250
